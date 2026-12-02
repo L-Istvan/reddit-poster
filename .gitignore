@@ -10,3 +10,4 @@ dist/
 .reddit-poster/
 session.json
 playwright/.auth/
+runtime/

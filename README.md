@@ -78,6 +78,18 @@ A `poszt.md` UTF-8 Markdown; benne szerepelhet a Videa-link. Egysoros tartalomho
 a `--text` is használható. Alapból a böngésző rejtve fut; `--headed` megjeleníti.
 A `--subreddit` felülírja a beállított célközösséget.
 
+Ha ablak nélkül HTTP 403 érkezik, de `--headed` módban működik, Linuxon
+telepített `xvfb-run` és Xvfb mellett virtuális kijelzővel futtatható:
+
+```bash
+xvfb-run -a .venv/bin/reddit-poster post --title "Poszt címe" --text-file poszt.md --headed
+```
+
+Ez is ténylegesen publikál. A böngésző a virtuális kijelzőn fut, így nem jelenik
+meg ablak az asztalon. Ez nem headless mód; a `--headed` kapcsoló szükséges.
+A Reddit ekkor is megtagadhatja a hozzáférést. Beküldés nélküli ellenőrzéshez
+add hozzá a `--preview` kapcsolót; a terminálban Enterre bezárul a böngésző.
+
 Sikeres kimenet a stdouton:
 
 ```json
@@ -87,6 +99,52 @@ Sikeres kimenet a stdouton:
 Hibák a stderrre kerülnek, a kilépési kód 1. Siker: 0; beküldés előtti
 Ctrl+C: 130. Beküldés közbeni megszakítás bizonytalan eredmény, kilépési kódja 1.
 A program nem naplózza a sütiket vagy a szövegtörzset.
+
+## Önálló Docker-futtatás VPS-en
+
+A projekt külön könyvtárba kerüljön, például `~/apps/reddit-poster` alá.
+A Compose projekt neve `reddit-poster`; saját hálózatot használ, és csak az
+itteni `runtime/session` és `runtime/state` mappákat csatolja. Nem nyit portot.
+A konténer parancsonként indul, és a futás végén törlődik; az állapot megmarad.
+
+Másold a `.env.example` fájlt `.env` néven, és állítsd be a subredditet.
+A `.env` végére írd a VPS-felhasználó `id -u` és `id -g` értékeit
+`REDDIT_UID=...` és `REDDIT_GID=...` formában, hogy a konténer a saját
+felhasználóddal írhassa az állapotkönyvtárat.
+
+Rootless Docker esetén (`docker info --format '{{json .SecurityOptions}}'`
+kimenetében `rootless` szerepel) `REDDIT_UID=0` és `REDDIT_GID=0` kell:
+ilyenkor a konténer 0-s felhasználója a VPS saját, nem root felhasználójára
+képeződik le. A munkamenetfájl 600 jogosultságát ne lazítsd.
+
+```bash
+mkdir -p runtime/session runtime/state
+chmod 700 runtime runtime/session runtime/state
+```
+
+A korábban ellenőrzött Reddit-munkamenetet biztonságos SSH-kapcsolaton másold
+a `runtime/session/session.json` fájlba, majd állítsd 600 jogosultságúra.
+A munkamenet nem kerül a Docker-image-be; a konténer csak olvashatja.
+Másik gépen vagy IP-címen a Reddit új bejelentkezést kérhet.
+
+```bash
+docker compose build poster
+```
+
+Beküldés nélküli ellenőrzés (Enter helyett egy üres sort adunk át):
+
+```bash
+printf '\n' | docker compose run --rm -T poster post --title "VPS ellenőrzés" --text "Beküldés nélküli próba" --preview --headed
+```
+
+Éles publikálás, saját címmel és szöveggel:
+
+```bash
+docker compose run --rm -T poster post --title "Poszt címe" --text "Poszt szövege és link" --headed
+```
+
+A `--headed` kapcsoló mindkét parancsnál szükséges: az image az Xvfb virtuális
+kijelzőjén indítja a böngészőt. Grafikus asztal nem kell a VPS-re.
 
 ## Hívás Pythonból
 

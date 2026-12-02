@@ -1,0 +1,18 @@
+name: reddit-poster
+
+services:
+  poster:
+    build: .
+    image: reddit-poster:local
+    user: "${REDDIT_UID:-10001}:${REDDIT_GID:-10001}"
+    init: true
+    shm_size: 256mb
+    cpus: 1.0
+    mem_limit: 1g
+    env_file: .env
+    environment:
+      REDDIT_SESSION_PATH: /data/session/session.json
+      REDDIT_STATE_DIR: /data/state
+    volumes:
+      - ./runtime/session:/data/session:ro
+      - ./runtime/state:/data/state
